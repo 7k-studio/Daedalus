@@ -21,6 +21,7 @@ parts/
 sdist/
 var/
 wheels/
+bin/
 share/python-wheels/
 *.egg-info/
 .installed.cfg
@@ -52,11 +53,6 @@ coverage.xml
 .pytest_cache/
 cover/
 .vscode/
-
-# Development files
-CAD_test_files/
-Logo.ai
-SplashScreen.psd
 
 # Translations
 *.mo
@@ -206,7 +202,16 @@ cython_debug/
 # Custom ignores
 settings
 toolout.log
+*.ai
+SplashScreen.psd
+'export to exe command.txt'
+.experimental
+src/assets/IconPack/Deadalus_icons.ai
+src/settings
+tests/
+data/
+
+# Development files
 CAD_test_files/
 Logo.ai
 SplashScreen.psd
-'export to exe command.txt'

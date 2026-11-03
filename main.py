@@ -1,6 +1,6 @@
 '''
 
-Copyright (C) 2025 Jakub Kamyk
+Copyright (C) 2025-2026 Jakub Kamyk
 
 This file is part of DAEDALUS.
 
@@ -18,50 +18,33 @@ You should have received a copy of the GNU General Public License
 along with DAEDALUS.  If not, see <http://www.gnu.org/licenses/>.
 
 '''
+# Library import
 import logging
 import sys
 import os
-
-from PyQt5.QtWidgets import QApplication
-from PyQt5.QtGui import QIcon
-from src.splash.splash_screen import SplashScreen
-import src.globals as globals
 import datetime
 
-def main():
-    app = QApplication(sys.argv)
-    icon = QIcon("src/assets/logo.png")
-    app.setWindowIcon(icon)
+# Module-level logger so exception hook can always access a logger
+logger = logging.getLogger(__name__)
 
-    splash = SplashScreen(globals.DAEDALUS)
-    splash.show()
-    
-    sys.exit(app.exec_())
+# PyQt import 
+from PyQt6.QtWidgets import QApplication
+from PyQt6.QtGui import QIcon
 
-def header(file):
-    file.write("       ________        ____________    __________    ________        ____________    ___            ___      ___    ___________  \n")
-    file.write("      /  ____  \      /  ______   /\  /  _______/\  /  ____  \      /  ______   /\  /  /\          /  /\    /  /\  /  ________/\ \n")
-    file.write("     /  /\___\  \    /  /\____/  / / /  /\______\/ /  /\___\  \    /  /\____/  / / /  / /         /  / /   /  / / /  /\_______\/ \n")
-    file.write("    /  / /   /  /\  /  /_/___/  / / /  /_/____    /  / /   /  /\  /  /_/___/  / / /  / /         /  / /   /  / / /  /_/______    \n")
-    file.write("   /  / /   /  / / /  ______   / / /  _______/\  /  / /   /  / / /  ______   / / /  / /         /  / /   /  / / /________   /\   \n")
-    file.write("  /  / /   /  / / /  /\____/  / / /  /\______\/ /  / /   /  / / /  /\____/  / / /  / /         /  / /   /  / /  \_______/  / /   \n")
-    file.write(" /  /_/___/  / / /  / /   /  / / /  /_/_____   /  /_/___/  / / /  / /   /  / / /  /_/______   /  /_/___/  / / _________/  / /    \n")
-    file.write("/___________/ / /__/ /   /__/ / /__________/\ /___________/ / /__/ /   /__/ / /___________/\ /___________/ / /___________/ /     \n")
-    file.write("\___________\/  \__\/    \__\/  \__________\/ \___________\/  \__\/    \__\/  \___________\/ \___________\/  \___________\/      \n")
-    file.write("\n")
-    file.write("|/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\//\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\|\n")
-    file.write(f"Program version: {globals.DAEDALUS.program_version}\n")
-    file.write(f"Program opened on: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n\n")
-    
+from src.widgets.splash_screen import SplashScreen
+from src.program.main_window import MainWindow
+
 def log_uncaught_exceptions(exc_type, exc_value, exc_traceback):
     if issubclass(exc_type, KeyboardInterrupt):
-        # To allow Ctrl+C clean exit
+        # To allow clean exit
         sys.__excepthook__(exc_type, exc_value, exc_traceback)
         return
     logger.critical("Uncaught exception", exc_info=(exc_type, exc_value, exc_traceback))
     sys.exit()
 
-if __name__ == "__main__":
+def main():
+    from src.program.program import Program
+    DAEDALUS = Program()
 
     log_file = 'toolout.log'
 
@@ -69,11 +52,48 @@ if __name__ == "__main__":
         os.remove(log_file)
 
     with open(log_file, "w") as file:
-        header(file)
+        header(DAEDALUS.version, file)
     
     logging.basicConfig(level=logging.DEBUG, format="%(asctime)s %(levelname)s: %(name)s: %(funcName)s: %(message)s", handlers=[logging.FileHandler("toolout.log"), logging.StreamHandler()])
-    logger = logging.getLogger(__name__)
 
     sys.excepthook = log_uncaught_exceptions
+
+    DAEDALUS.APP = QApplication(sys.argv)
+    icon = QIcon("src/assets/logo.png")
+    DAEDALUS.APP.setWindowIcon(icon)
+
+    DAEDALUS.buildStyleSheet()
+    DAEDALUS.APP.setStyleSheet(DAEDALUS.buildStyleSheet())
+
+    # Show splash screen or main window
+    DAEDALUS.SPLASHSCREEN = SplashScreen(DAEDALUS)
+    DAEDALUS.SPLASHSCREEN.show()
+    
+    # Create the main window (single window for all modules)
+    DAEDALUS.MAIN_WINDOW = MainWindow(program=DAEDALUS, project=None)
+    
+    # Show the main window
+    DAEDALUS.SPLASHSCREEN.close()
+    DAEDALUS.MAIN_WINDOW.showMaximized()
+    
+    sys.exit(DAEDALUS.APP.exec())
+
+def header(version, file):
+    file.write("       _______        ___________    _________    _______        ___________    ___           ___     ___    __________  \n")
+    file.write("      /  ___  \      /  _____   /\  /  ______/\  /  ___  \      /  _____   /\  /  /\         /  /\   /  /\  /  _______/\ \n")
+    file.write("     /  /\__\  \    /  /\___/  / / /  /\_____\/ /  /\__\  \    /  /\___/  / / /  / /        /  / /  /  / / /  /\______\/ \n")
+    file.write("    /  / /  /  /\  /  /_/__/  / / /  /_/___    /  / /  /  /\  /  /_/__/  / / /  / /        /  / /  /  / / /  /_/_____    \n")
+    file.write("   /  / /  /  / / /  _____   / / /  ______/\  /  / /  /  / / /  _____   / / /  / /        /  / /  /  / / /_______   /\   \n")
+    file.write("  /  / /  /  / / /  /\___/  / / /  /\_____\/ /  / /  /  / / /  /\___/  / / /  / /        /  / /  /  / /  \______/  / /   \n")
+    file.write(" /  /_/__/  / / /  / /  /  / / /  /_/____   /  /_/__/  / / /  / /  /  / / /  /_/_____   /  /_/__/  / / ________/  / /    \n")
+    file.write("/__________/ / /__/ /  /__/ / /_________/\ /__________/ / /__/ /  /__/ / /__________/\ /__________/ / /__________/ /     \n")
+    file.write("\__________\/  \__\/   \__\/  \_________\/ \__________\/  \__\/   \__\/  \__________\/ \__________\/  \__________\/      \n")
+    file.write("\n")
+    file.write("|/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\//\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\|\n")
+    file.write(f"Program version: {version}\n")
+    file.write(f"Program opened on: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n\n")
+    
+
+if __name__ == "__main__":
 
     main()

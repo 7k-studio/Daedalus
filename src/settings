@@ -4,11 +4,13 @@
    "length": "m",
    "angle": "rad"
   },
-  "performance": 10,
+  "performance": 50,
+  "color_scheme": "Daedalus-Light",
   "beta_features": false
  },
  "airfoil_designer": {
   "viewport": {
+   "color_scheme": "Bright",
    "grid": {
     "show": true
    },

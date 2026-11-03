@@ -1,6 +1,6 @@
 '''
 
-Copyright (C) 2025 Jakub Kamyk
+Copyright (C) 2026 Jakub Kamyk
 
 This file is part of DAEDALUS.
 
@@ -18,9 +18,12 @@ You should have received a copy of the GNU General Public License
 along with DAEDALUS.  If not, see <http://www.gnu.org/licenses/>.
 
 '''
-import src.globals as globals
+import math
 import numpy as np
-from scipy.interpolate import splprep, splev, interpolate, BSpline, interp1d
+import logging
+import json
+
+logger = logging.getLogger(__name__)
 
 def normalize(vector):
     length = sum(x ** 2 for x in vector) ** 0.5
@@ -35,11 +38,9 @@ def lerp(start, end, t):
     return start + (end - start) * t
 
 def deg2rad(degrees):
-    import math
     return degrees * (math.pi / 180)
 
 def rad2deg(radians):
-    import math
     return radians * (180 / math.pi)
 
 def convert_ndarray_to_list(obj):
@@ -67,60 +68,106 @@ def convert_list_to_ndarray(obj):
         return {k: convert_list_to_ndarray(v) for k, v in obj.items()}
     else:
         return obj
-    
-def CreateBSpline(const_points):
-
-    l=len(const_points[0])
-
-    t=np.linspace(0,1,l-2,endpoint=True)
-    t=np.append([0,0,0],t)
-    t=np.append(t,[1,1,1])
-
-    tck=[t,[const_points[0],const_points[1]],3]
-    if globals.DAEDALUS.preferences['general']['performance'] == 'fast':
-        # Use a faster method for performance
-        u3=np.linspace(0,1,(max(l*1,25)),endpoint=True)
-    if globals.DAEDALUS.preferences['general']['performance'] == 'normal':
-        # Use a faster method for performance
-        u3=np.linspace(0,1,(max(l*2,50)),endpoint=True)
-    if globals.DAEDALUS.preferences['general']['performance'] == 'good':
-        # Use a faster method for performance
-        u3=np.linspace(0,1,(max(l*3,75)),endpoint=True)
-
-    spline = splev(u3, tck)
-
-    return spline
-
-def CreateBSpline_3D(const_points, degree, resolution=None):
-    coords = [np.array(c) for c in const_points]
-    l = len(coords[0])  # number of control points
-    
-    # Safety: adjust degree if not enough points
-    degree = min(degree, l - 1)
-    
-    # Knot vector for clamped B-spline
-    t = np.concatenate((
-        np.zeros(degree),                   # start knots
-        np.linspace(0, 1, l - degree + 1),  # interior knots
-        np.ones(degree)                     # end knots
-    ))
-    
-    tck = [t, coords, degree]
-    
-    # Sampling resolution
-    if resolution == None:
-        f = int(globals.DAEDALUS.preferences['general']['performance'])
-    else:
-        f = resolution
-
-    u3=np.linspace(0,1,(max(l*f/100,f)),endpoint=True)
-    
-    spline = splev(u3, tck)
-
-    return spline
 
 def safe_date(val):
     import datetime
     if isinstance(val, (datetime.date, datetime.datetime)):
         return val.strftime("%Y-%m-%d %H:%M:%S")
     return val
+
+def vec_translate(points, magnitude, angle):
+
+    angle_radians = deg2rad(angle)
+    dx = magnitude * math.cos(angle_radians)
+    dy = magnitude * math.sin(angle_radians)
+
+    translated_points = [points[0] + dx, points[1] + dy]
+
+    return translated_points
+
+def decode_json(filePath):
+    logger.info(f"Open archive airfoil: {filePath}")
+    # Open the JSON file directly (as saved by saveProject)
+    try:
+        with open(f"{filePath}", "r") as file:
+            data = json.load(file)
+    except FileNotFoundError:
+        logger.error("File not found!")
+        return
+    except json.JSONDecodeError:
+        logger.error("During decoding JSON!")
+        return
+
+    logger.debug("JSON decoded and data loaded to variable")
+    # Convert lists back to numpy arrays if needed
+    return convert_list_to_ndarray(data)
+
+def get_archive_version(data):
+    try:
+        program_data = data["Program"]
+        file_version = program_data.get("version") or program_data.get("program version", "0.0.0")
+    except KeyError as e:
+        try:
+            file_version = data["program version"]
+        except KeyError as e:
+            logger.error("File corrupted or not compatible with DAEDALUS")
+            logger.debug(f"Missing key in ARF data - {e}")
+            return
+    except TypeError as e:
+        logger.error("File corrupted or not supported! Cannot load")
+        logger.debug(f"TypeError: {e}")
+        return
+
+    return file_version.split("-")[0].split(".")
+
+def parse_from_params(params_dict):
+    """Helper to dynamically parse Param objects"""
+    return {
+        key: {"value": param.value, "unit": param.unit.name}
+        for key, param in params_dict.items()
+    }
+    
+def parse_from_attrs(attrs_dict):
+    """Helper to dynamically parse Attr objects"""
+    parsed = {}
+    
+    for key, attr in attrs_dict.items():
+        val = attr.value
+        
+        if hasattr(val, 'name'):
+            final_value = val.name
+            
+        elif hasattr(val, 'airfoil') and hasattr(val.airfoil, 'name'):
+            final_value = val.airfoil.name
+            
+        else:
+            final_value = val
+
+        parsed[key] = {"value": final_value} 
+        
+    return parsed
+
+def update_params_dict(target_params, json_params_data, units_map):
+    """
+    target_params: np. {'Test': Param('test', 0, M)}
+    json_params_data: np. {'Test': {'value': 0.004, 'unit': 'm'}}
+    """
+    if not json_params_data:
+        return
+
+    for key, param_data in json_params_data.items():
+        if key in target_params:
+            target_params[key].update_from_dict(param_data, units_map)
+
+def update_attrs_dict(target_attrs, json_attrs_data, airfoils_list=None):
+    """
+    target_attrs: np. {'Test': Param('test', "G1", ["G1","G2"])}
+    json_attrs_data: np. {'Test': {'value': "G1"}}
+    """
+    if not json_attrs_data:
+        return
+
+    for key, attr_data in json_attrs_data.items():
+        if key in target_attrs:
+            # Aktualizujemy istniejący obiekt Param
+            target_attrs[key].update_from_dict(attr_data, airfoils_list=airfoils_list)
