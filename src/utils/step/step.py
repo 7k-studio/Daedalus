@@ -72,7 +72,7 @@ class Daedalus2Step:
     def __init__(self, program=None, project=None, base_name="Unknown"):
         self.name = "Deadalus2Step203"
         self.description = "Deadalus Python STEP AP203 Export"
-        self.version = "0.2.0-beta"
+        self.version = "0.3.0-beta"
 
         self.PROGRAM = program
         self.PROJECT = project
