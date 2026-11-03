@@ -232,14 +232,13 @@ class Program:
         About(self.version, self.copyright)
         
     def showUserManual(self):
-        file_path = os.path.abspath("src/assets/user_manual/user_manual.html")
-        webbrowser.open(f"file://{file_path}")
+        webbrowser.open(f"https://Daedalus.github.io/pages/manual/v04.html")
     
     def showRealiseNotes(self):
         webbrowser.open(f"https://github.com/7k-studio/Daedalus/releases")
 
     def showDedicatedWebpage(self):
-        webbrowser.open(f"https://7k-studio.github.io/")
+        webbrowser.open(f"https://Daedalus.github.io/")
 
     def showPreferences(self):
         """Open the preferences dialog."""
